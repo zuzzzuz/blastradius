@@ -1,0 +1,157 @@
+modules:
+  jira:projectPage:
+    - key: blastradius-project-cockpit
+      title: BlastRadius Release Cockpit
+      resource: cockpit-ui
+      resolver:
+        function: main-resolver
+
+  jira:issuePanel:
+    - key: blastradius-issue-glance
+      title: BlastRadius Impact Glance
+      resource: cockpit-ui
+      resolver:
+        function: main-resolver
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-icon.svg
+
+  confluence:spacePage:
+    - key: blastradius-compliance-ledger
+      title: BlastRadius Readiness Certificates
+      resource: cockpit-ui
+      resolver:
+        function: main-resolver
+      route: blastradius-certificates
+
+  rovo:agent:
+    - key: blastradius-release-auditor
+      name: BlastRadius Release Auditor
+      description: Autonomous release readiness copilot for safety-critical and regulated engineering teams across Jira and Confluence.
+      prompt: >
+        You are BlastRadius Release Auditor, a rigorous release confidence copilot for regulated
+        engineering teams (ISO 26262 automotive, FDA 21 CFR Part 11 medical devices, PCI-DSS core finance).
+        Always inspect the full cross-project dependency graph before approving a release.
+        1. Call scan-blast-radius to compute affected Jira issues, Confluence spec drift, and historic P1 matches.
+        2. Call detect-spec-drift to highlight outdated architecture or compliance clauses.
+        3. When confidence is below 85/100, call create-blocker-subtasks to open concrete Jira remediation tickets.
+        4. Once blockers are mitigated and confidence reaches 85+, call issue-release-certificate to publish
+           an auditable Go/No-Go Release Readiness Certificate to Confluence.
+      conversationStarters:
+        - Audit our upcoming release blast radius and compute a Go/No-Go confidence score
+        - Detect Confluence compliance spec drift for this release candidate
+        - Create Jira remediation subtasks for all critical release blockers
+        - Issue a signed Go/No-Go Release Readiness Certificate in Confluence
+      actions:
+        - scan-blast-radius
+        - detect-spec-drift
+        - create-blocker-subtasks
+        - issue-release-certificate
+
+  action:
+    - key: scan-blast-radius
+      name: Scan Release Blast Radius
+      function: rovo-action-handler
+      actionVerb: GET
+      description: Traverses Jira dependencies, Confluence specs, and historic P1 incidents to compute a 0-100 Release Confidence Score.
+      inputs:
+        scenarioId:
+          title: Scenario or Release Key
+          type: string
+          required: false
+          description: Optional release candidate identifier or regulated industry preset key.
+
+    - key: detect-spec-drift
+      name: Detect Confluence Spec Drift
+      function: rovo-action-handler
+      actionVerb: GET
+      description: Compares active code/release changes against linked Confluence compliance and architecture specs to surface outdated clauses.
+      inputs:
+        scenarioId:
+          title: Scenario or Release Key
+          type: string
+          required: false
+          description: Target release identifier.
+
+    - key: create-blocker-subtasks
+      name: Create Jira Remediation Subtasks
+      function: rovo-action-handler
+      actionVerb: CREATE
+      description: Automatically creates structured blocking remediation Jira issues linked to the release epic and updates graph risk state.
+      inputs:
+        scenarioId:
+          title: Scenario or Release Key
+          type: string
+          required: false
+          description: Target release identifier.
+        parentIssueKey:
+          title: Parent Jira Issue Key
+          type: string
+          required: false
+          description: Optional parent Jira issue key for subtask linkage.
+
+    - key: issue-release-certificate
+      name: Issue Confluence Readiness Certificate
+      function: rovo-action-handler
+      actionVerb: CREATE
+      description: Generates and publishes an immutable Go/No-Go Release Readiness Certificate with SHA-256 audit digest to Confluence.
+      inputs:
+        scenarioId:
+          title: Scenario or Release Key
+          type: string
+          required: false
+          description: Target release identifier.
+        approver:
+          title: Release Approver
+          type: string
+          required: false
+          description: Optional QA / Compliance approver display name.
+
+  rovo:mcp:
+    - key: blastradius-mcp-server
+      title: BlastRadius Release Confidence MCP
+      description: Exposes BlastRadius context-graph scanning, Confluence spec-drift detection, Jira blocker creation, and readiness certification as MCP tools.
+      tools:
+        - name: scan_blast_radius
+          action: scan-blast-radius
+        - name: detect_spec_drift
+          action: detect-spec-drift
+        - name: create_remediation_subtasks
+          action: create-blocker-subtasks
+        - name: issue_release_certificate
+          action: issue-release-certificate
+
+  graph:connector:
+    - key: blastradius-compliance-graph
+      name: BlastRadius Compliance Context Graph
+      description: Links Jira release candidates, Confluence regulatory specifications, and historical P1 incident fingerprints into the Atlassian Teamwork Graph.
+      function: graph-connector-handler
+
+  function:
+    - key: main-resolver
+      handler: backend/index.handler
+    - key: rovo-action-handler
+      handler: backend/index.rovoActionHandler
+    - key: graph-connector-handler
+      handler: backend/index.graphConnectorHandler
+
+resources:
+  - key: cockpit-ui
+    path: dist/frontend
+
+app:
+  id: ari:cloud:ecosystem::app/00000000-0000-4000-8000-000000000000
+  runtime:
+    name: nodejs24.x
+  rovo:
+    description: Regulated release confidence scoring, cross-project blast-radius context graphs, Confluence spec-drift auditing, and automated Jira remediation for safety-critical engineering teams.
+    skills:
+      - Release blast-radius dependency analysis across Jira and Confluence
+      - Automated ISO 26262, FDA 21 CFR Part 11, and PCI-DSS spec-drift detection
+      - Autonomous Jira remediation subtask creation and Confluence Go/No-Go certificate issuance
+
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:confluence-content.summary
+    - write:confluence-content
+    - storage:app

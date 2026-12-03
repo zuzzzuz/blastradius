@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.local-data/
+.env
+.env.*
+*.log
+manifest.appA.bak.yml
+manifest.appB.bak.yml
+__pycache__/
+
+submission/*.webm
+
